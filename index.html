@@ -1,0 +1,824 @@
+<!DOCTYPE html>
+<html lang="ka">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>საშვი</title>
+<style>
+  * { box-sizing: border-box; user-select: none; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    background: #14171c;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+    overflow: hidden;
+  }
+  #game-wrap {
+    position: relative;
+    width: min(100vw, 1280px);
+    aspect-ratio: 16 / 9;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.65);
+    border-radius: 8px;
+    overflow: hidden;
+    background: #2b2f36;
+  }
+  canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+    cursor: pointer;
+  }
+  #hud {
+    position: absolute;
+    top: 10px;
+    left: 12px;
+    right: 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    pointer-events: none;
+    z-index: 5;
+    color: #fff;
+    font-weight: 700;
+    text-shadow: 0 2px 6px rgba(0,0,0,0.7);
+  }
+  .hud-pill {
+    background: rgba(15, 18, 24, 0.78);
+    border: 1px solid rgba(255,255,255,0.16);
+    padding: 6px 14px;
+    border-radius: 999px;
+    font-size: 15px;
+    display: flex;
+    gap: 14px;
+    align-items: center;
+  }
+  #start-overlay, #gameover-overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(10, 12, 16, 0.82);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 20;
+    gap: 22px;
+  }
+  #gameover-overlay { display: none; }
+  .title-main {
+    color: #ffcf33;
+    font-size: clamp(42px, 6vw, 76px);
+    font-weight: 900;
+    letter-spacing: 3px;
+    text-shadow: 0 6px 24px rgba(0,0,0,0.75);
+  }
+  .btn-main {
+    background: #e53935;
+    color: #fff;
+    border: none;
+    padding: 16px 46px;
+    font-size: 24px;
+    font-weight: 800;
+    border-radius: 10px;
+    cursor: pointer;
+    box-shadow: 0 8px 24px rgba(229,57,53,0.45);
+    transition: transform 0.12s ease, background 0.12s ease;
+  }
+  .btn-main:hover { background: #ff4b47; transform: translateY(-2px); }
+  .btn-main:active { transform: translateY(1px); }
+
+  /* საშვის ბარათის მოდალი */
+  #card-modal {
+    position: absolute;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.65);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 30;
+    padding: 16px;
+  }
+  #badge-frame {
+    position: relative;
+    width: min(370px, 86vw);
+    aspect-ratio: 9 / 16;
+    border-radius: 14px;
+    padding: 20px 18px;
+    overflow: hidden;
+    box-shadow: 0 24px 70px rgba(0,0,0,0.85), 0 0 0 2px rgba(255,220,120,0.35);
+    background:
+      radial-gradient(circle at 15% 15%, rgba(90, 255, 110, 0.78), transparent 48%),
+      radial-gradient(circle at 88% 35%, rgba(255, 195, 25, 0.88), transparent 55%),
+      linear-gradient(135deg, #2be06c 0%, #9ce835 38%, #f5b819 78%, #d97a0e 100%);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  #badge-inner {
+    position: relative;
+    z-index: 2;
+    height: 100%;
+    background: rgba(196, 152, 58, 0.62);
+    backdrop-filter: blur(2px);
+    border: 1.5px solid rgba(255, 236, 175, 0.55);
+    border-radius: 8px;
+    padding: 14px 14px 12px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    color: #2b1d07;
+  }
+  .badge-top-seal {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  .badge-top-title {
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    opacity: 0.85;
+    line-height: 1.25;
+  }
+  .badge-seal-circle {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #3a352c, #14120f);
+    border: 2px solid rgba(255, 224, 130, 0.7);
+    flex-shrink: 0;
+  }
+  .badge-name-ka {
+    font-size: 20px;
+    font-weight: 900;
+    line-height: 1.15;
+    margin-top: 6px;
+  }
+  .badge-name-en {
+    font-size: 15px;
+    font-weight: 700;
+    opacity: 0.92;
+  }
+  .badge-role-ka {
+    font-size: 15px;
+    font-weight: 800;
+    margin-top: 8px;
+  }
+  .badge-role-en {
+    font-size: 13px;
+    font-weight: 700;
+    opacity: 0.88;
+  }
+  .badge-dept {
+    margin-top: 10px;
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+    text-align: center;
+    border-top: 1px solid rgba(43,29,7,0.28);
+    border-bottom: 1px solid rgba(43,29,7,0.28);
+    padding: 5px 4px;
+    line-height: 1.25;
+  }
+  .badge-bottom-grid {
+    display: grid;
+    grid-template-columns: 1.15fr 0.85fr;
+    gap: 10px;
+    align-items: end;
+    margin-top: 10px;
+  }
+  .badge-portrait-box {
+    background: rgba(235, 178, 76, 0.72);
+    border: 1.5px solid rgba(55, 36, 10, 0.45);
+    border-radius: 4px;
+    height: 132px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+  .badge-blocks {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .block-row {
+    display: flex;
+    gap: 5px;
+    height: 36px;
+  }
+  .blk-green-red {
+    flex: 1;
+    border-radius: 2px;
+    background: linear-gradient(to bottom, #1b6b3a 50%, #c62828 50%);
+    border: 1px solid rgba(0,0,0,0.35);
+  }
+  .blk-stack {
+    width: 44px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .blk-stack div { flex: 1; border: 1px solid rgba(0,0,0,0.35); }
+  .zone-code-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-weight: 900;
+    font-size: 13px;
+  }
+  .zone-box {
+    border: 2px solid #b71c1c;
+    padding: 2px 7px;
+    border-radius: 3px;
+    background: rgba(255,220,120,0.45);
+  }
+  .id-strip {
+    background: linear-gradient(90deg, #b71c1c, #e53935);
+    color: #ffe082;
+    font-weight: 900;
+    font-size: 15px;
+    text-align: center;
+    padding: 4px;
+    border-radius: 3px;
+    letter-spacing: 1px;
+  }
+  .badge-footer {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    font-weight: 900;
+    margin-top: 8px;
+    padding-top: 4px;
+    border-top: 1px solid rgba(43,29,7,0.3);
+  }
+  .badge-quote {
+    margin-top: 8px;
+    background: rgba(15, 18, 24, 0.88);
+    color: #fff3b0;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 7px 9px;
+    border-radius: 6px;
+    text-align: center;
+    line-height: 1.3;
+    display: none;
+  }
+  .badge-close-hint {
+    margin-top: 8px;
+    text-align: center;
+    font-size: 11px;
+    font-weight: 800;
+    color: #fff;
+    background: rgba(0,0,0,0.55);
+    padding: 5px;
+    border-radius: 6px;
+  }
+</style>
+</head>
+<body>
+<div id="game-wrap">
+  <div id="hud">
+    <div class="hud-pill">
+      <span>ქულა: <strong id="score-val">0</strong></span>
+      <span>დონე: <strong id="level-val">1</strong></span>
+      <span>შემოწმებული: <strong id="checked-val">0</strong></span>
+    </div>
+    <div class="hud-pill">
+      <span>ლიმიტი: <strong style="color:#ff6b6b">-3 GAME OVER</strong></span>
+    </div>
+  </div>
+
+  <canvas id="game" width="1280" height="720"></canvas>
+
+  <div id="start-overlay">
+    <div class="title-main">საშვი</div>
+    <button class="btn-main" id="start-btn">დაწყება</button>
+  </div>
+
+  <div id="gameover-overlay">
+    <div class="title-main" style="color:#ff5252;">GAME OVER</div>
+    <button class="btn-main" id="restart-btn">თავიდან</button>
+  </div>
+
+  <div id="card-modal">
+    <div id="badge-frame">
+      <div id="badge-inner">
+        <div>
+          <div class="badge-top-seal">
+            <div class="badge-top-title">საქართველოს შინაგან საქმეთა<br>სამინისტრო</div>
+            <div class="badge-seal-circle"></div>
+          </div>
+          <div class="badge-name-ka" id="b-name-ka">თამილა ანდღულაძე</div>
+          <div class="badge-name-en" id="b-name-en">Andguladze Tamila</div>
+          <div class="badge-role-ka" id="b-role-ka">თანამშრომელი</div>
+          <div class="badge-role-en" id="b-role-en">Employee</div>
+        </div>
+
+        <div class="badge-bottom-grid">
+          <div class="badge-portrait-box" id="b-portrait"></div>
+          <div class="badge-blocks">
+            <div class="block-row">
+              <div class="blk-green-red"></div>
+              <div class="blk-stack">
+                <div style="background:#d32f2f;"></div>
+                <div style="background:#1b5e20;"></div>
+                <div style="background:#e65100;"></div>
+              </div>
+            </div>
+            <div class="zone-code-row">
+              <div class="zone-box" id="b-zone">7ws</div>
+              <span id="b-sec">2</span>
+            </div>
+            <div class="id-strip" id="b-id">9145</div>
+          </div>
+        </div>
+
+        <div>
+          <div class="badge-footer">
+            <span id="b-code">RKB234</span>
+            <span>Arrival</span>
+            <span id="b-date">15.12.2025</span>
+          </div>
+          <div class="badge-quote" id="b-quote"></div>
+          <div class="badge-close-hint">დააჭირე დასახურად (ან Space/Enter)</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById("game");
+  const ctx = canvas.getContext("2d");
+
+  const startOverlay = document.getElementById("start-overlay");
+  const gameOverOverlay = document.getElementById("gameover-overlay");
+  const startBtn = document.getElementById("start-btn");
+  const restartBtn = document.getElementById("restart-btn");
+  const cardModal = document.getElementById("card-modal");
+
+  const scoreEl = document.getElementById("score-val");
+  const levelEl = document.getElementById("level-val");
+  const checkedEl = document.getElementById("checked-val");
+
+  const PEOPLE_POOL = [
+    { ka: "თამილა ანდღულაძე", en: "Andguladze Tamila" },
+    { ka: "გიორგი ბერიძე", en: "Beridze Giorgi" },
+    { ka: "ნინო კაპანაძე", en: "Kapanadze Nino" },
+    { ka: "ლევან მაისურაძე", en: "Maisuradze Levani" },
+    { ka: "მარიამ ლომიძე", en: "Lomidze Mariam" },
+    { ka: "დავით ჯაფარიძე", en: "Japaridze Davit" },
+    { ka: "ანა ქავთარაძე", en: "Kavtaradze Ana" },
+    { ka: "ირაკლი გელაშვილი", en: "Gelashvili Irakli" }
+  ];
+
+  const TYPES = {
+    employee: {
+      key: "employee",
+      label: "თანამშრომელი",
+      roleKa: "თანამშრომელი",
+      roleEn: "Employee",
+      color: "#2ecc71",
+      delta: +1,
+      quote: ""
+    },
+    boss: {
+      key: "boss",
+      label: "ხელმძღვანელი",
+      roleKa: "ხელმძღვანელი",
+      roleEn: "Head / Boss",
+      color: "#f39c12",
+      delta: -1,
+      quote: "ხელმძღვანელობას სახეზე ვერ ცნობ?!"
+    },
+    police: {
+      key: "police",
+      label: "პოლიცია",
+      roleKa: "პოლიცია",
+      roleEn: "Police Officer",
+      color: "#3498db",
+      delta: -1,
+      quote: "როდის აქეთ ამოწმებთ პოლიციელებს??"
+    },
+    control: {
+      key: "control",
+      label: "კონტროლი",
+      roleKa: "შიდა კონტროლი",
+      roleEn: "Internal Control",
+      color: "#9b59b6",
+      delta: -1,
+      quote: "ხელმძღვანელობას სახეზე ვერ ცნობ?!"
+    }
+  };
+
+  // სქემის ზონები
+  const ROAD = { x: 0, y: 0, w: 1280, h: 175 };
+  const ZONES = [
+    { x: 40, y: 195, w: 340, h: 170 },
+    { x: 420, y: 195, w: 820, h: 170 }
+  ];
+  const BUILDING = { x: 20, y: 405, w: 1240, h: 295 };
+  const DOORS = [
+    { id: "202", x: 165, y: 405, w: 72, h: 18 },
+    { id: "203", x: 455, y: 405, w: 72, h: 18 },
+    { id: "204", x: 985, y: 405, w: 72, h: 18 }
+  ];
+
+  let state = {
+    running: false,
+    pausedByCard: false,
+    gameOver: false,
+    score: 0,
+    level: 1,
+    checked: 0,
+    time: 0,
+    keys: {},
+    player: { x: 640, y: 540, r: 18, speed: 290 },
+    npcs: [],
+    path: [],
+    deck: [],
+    buses: [],
+    spawnTimer: 0,
+    activeNpc: null
+  };
+
+  function makePortraitSVG(seed, typeKey) {
+    const skins = ["#f1c27d", "#e0ac69", "#c68642", "#f5cba7"];
+    const hairs = ["#1f1a17", "#3b281c", "#5a4636", "#101012"];
+    const skin = skins[seed % skins.length];
+    const hair = hairs[(seed * 3) % hairs.length];
+    const accent = "#b0bec5";
+    return `
+      <svg viewBox="0 0 120 140" width="100%" height="100%">
+        <rect width="120" height="140" fill="${accent}" fill-opacity="0.22"/>
+        <ellipse cx="60" cy="76" rx="31" ry="40" fill="${skin}" stroke="#3b260b" stroke-width="2.5"/>
+        <path d="M29,64 Q32,24 60,22 Q88,24 91,64 Q80,44 60,44 Q40,44 29,64 Z" fill="${hair}"/>
+        <circle cx="47" cy="72" r="4.5" fill="#1a1512"/>
+        <circle cx="73" cy="72" r="4.5" fill="#1a1512"/>
+        <path d="M58,72 L56,88 L63,89" fill="none" stroke="#6d4423" stroke-width="2.2"/>
+        <path d="M48,103 Q60,109 72,103" fill="none" stroke="#5a341a" stroke-width="2.4"/>
+        <path d="M24,140 Q32,116 60,116 Q88,116 96,140 Z" fill="#2c3e50"/>
+      </svg>`;
+  }
+
+  function shuffle(a) {
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  // დასტა: ყოველთვის შიგნითაა ხელმძღვანელი, პოლიცია და შიდა კონტროლი
+  function pickType() {
+    if (!state.deck.length) {
+      const emp = state.level < 3 ? 5 : 3;
+      state.deck = shuffle([
+        ...Array(emp).fill(TYPES.employee),
+        TYPES.boss, TYPES.police, TYPES.control
+      ]);
+    }
+    return state.deck.pop();
+  }
+
+  function spawnNpc() {
+    const zone = ZONES[Math.floor(Math.random() * ZONES.length)];
+    const type = pickType();
+    const person = PEOPLE_POOL[Math.floor(Math.random() * PEOPLE_POOL.length)];
+    const dir = Math.random() < 0.5 ? 1 : -1;
+    const baseSpeed = 22 + (state.level - 1) * 9;
+    const speed = baseSpeed * (0.85 + Math.random() * 0.4);
+    const y = zone.y + 38 + Math.random() * (zone.h - 76);
+    const x = dir === 1 ? zone.x + 24 : zone.x + zone.w - 24;
+
+    state.npcs.push({
+      id: Math.random().toString(36).slice(2, 8),
+      zone,
+      type,
+      person,
+      x,
+      y,
+      r: 16,
+      dir,
+      speed,
+      code: "RKB" + Math.floor(100 + Math.random() * 899),
+      numId: Math.floor(1000 + Math.random() * 8999),
+      zoneTag: ["7ws", "4ka", "9tx", "2bm"][Math.floor(Math.random() * 4)],
+      secTag: String(Math.floor(1 + Math.random() * 4)),
+      seed: Math.floor(Math.random() * 100),
+      checked: false
+    });
+  }
+
+  // გაჩერებული ავტობუსები
+  function parkBuses() {
+    state.buses = [
+      { x: 90, y: 36, color: "#d4a017" },
+      { x: 430, y: 104, color: "#1e88e5" },
+      { x: 700, y: 36, color: "#2e7d32" },
+      { x: 1010, y: 104, color: "#c62828" }
+    ].map(b => ({ ...b, w: 170, h: 48 }));
+  }
+
+  function resetGame() {
+    state.running = true;
+    state.pausedByCard = false;
+    state.gameOver = false;
+    state.score = 0;
+    state.level = 1;
+    state.checked = 0;
+    state.time = 0;
+    state.player.x = 640;
+    state.player.y = 540;
+    state.path = [];
+    state.npcs = [];
+    state.spawnTimer = 4;
+    const others = shuffle([TYPES.boss, TYPES.police, TYPES.control]);
+    state.deck = shuffle([TYPES.employee, TYPES.employee, others[0]]);
+    state.activeNpc = null;
+    updateHud();
+    for (let i = 0; i < 3; i++) spawnNpc();
+    parkBuses();
+  }
+
+  function updateHud() {
+    scoreEl.textContent = state.score;
+    levelEl.textContent = state.level;
+    checkedEl.textContent = state.checked;
+  }
+
+  function openBadgeFor(npc) {
+    state.pausedByCard = true;
+    state.activeNpc = npc;
+    state.path = [];
+    npc.checked = true;
+
+    state.score += npc.type.delta;
+    state.checked += 1;
+    state.level = 1 + Math.floor(Math.max(0, state.checked) / 6);
+    updateHud();
+
+    document.getElementById("b-name-ka").textContent = npc.person.ka;
+    document.getElementById("b-name-en").textContent = npc.person.en;
+    document.getElementById("b-role-ka").textContent = npc.type.roleKa;
+    document.getElementById("b-role-en").textContent = npc.type.roleEn;
+    document.getElementById("b-portrait").innerHTML = makePortraitSVG(npc.seed, npc.type.key);
+    document.getElementById("b-zone").textContent = npc.zoneTag;
+    document.getElementById("b-sec").textContent = npc.secTag;
+    document.getElementById("b-id").textContent = npc.numId;
+    document.getElementById("b-code").textContent = npc.code;
+
+    const quoteEl = document.getElementById("b-quote");
+    if (npc.type.key !== "employee" && npc.type.quote) {
+      quoteEl.textContent = npc.type.quote;
+      quoteEl.style.display = "block";
+    } else {
+      quoteEl.style.display = "none";
+    }
+
+    cardModal.style.display = "flex";
+  }
+
+  function closeBadge() {
+    if (!state.pausedByCard) return;
+    cardModal.style.display = "none";
+    state.pausedByCard = false;
+
+    if (state.activeNpc) {
+      state.npcs = state.npcs.filter(n => n.id !== state.activeNpc.id);
+      state.activeNpc = null;
+    }
+
+    if (state.score <= -3) {
+      state.running = false;
+      state.gameOver = true;
+      gameOverOverlay.style.display = "flex";
+    }
+  }
+
+  const WALL = BUILDING.y;
+
+  function doorAt(x, r) {
+    return DOORS.find(d => x >= d.x + r && x <= d.x + d.w - r);
+  }
+
+  // კედელზე გადასვლა მხოლოდ კარში
+  function canStand(x, y) {
+    const r = state.player.r;
+    return Math.abs(y - WALL) >= r || !!doorAt(x, r);
+  }
+
+  // მაუსის მარშრუტი: საჭიროების შემთხვევაში უახლოესი კარის გავლით
+  function makePath(tx, ty) {
+    const p = state.player, r = p.r;
+    const inside = ty > WALL;
+    const ey = inside ? Math.max(ty, WALL + r) : Math.min(ty, WALL - r);
+    const end = { x: tx, y: ey };
+    const out = inside ? WALL + r : WALL - r;
+    if (Math.abs(p.y - WALL) < r) {
+      const d = doorAt(p.x, r);
+      return [{ x: d.x + d.w / 2, y: out }, end];
+    }
+    if ((p.y > WALL) === inside) return [end];
+    const from = p.y > WALL ? WALL + r : WALL - r;
+    const cost = d => {
+      const c = d.x + d.w / 2;
+      return Math.hypot(p.x - c, p.y - from) + Math.hypot(tx - c, ey - out);
+    };
+    const d = DOORS.reduce((a, b) => cost(b) < cost(a) ? b : a);
+    const c = d.x + d.w / 2;
+    return [{ x: c, y: from }, { x: c, y: out }, end];
+  }
+
+  function update(dt) {
+    if (!state.running || state.pausedByCard || state.gameOver) return;
+    state.time += dt;
+
+    // მოთამაშის მოძრაობა
+    let dx = 0, dy = 0;
+    if (state.keys["ArrowLeft"] || state.keys["KeyA"]) dx -= 1;
+    if (state.keys["ArrowRight"] || state.keys["KeyD"]) dx += 1;
+    if (state.keys["ArrowUp"] || state.keys["KeyW"]) dy -= 1;
+    if (state.keys["ArrowDown"] || state.keys["KeyS"]) dy += 1;
+    const p = state.player;
+    let mx = 0, my = 0;
+    const step = p.speed * dt;
+    if (dx || dy) {
+      state.path = []; // კლავიატურა აუქმებს მაუსის მიზანს
+      const len = Math.hypot(dx, dy);
+      mx = (dx / len) * step;
+      my = (dy / len) * step;
+    } else if (state.path.length) {
+      const t = state.path[0];
+      const d = Math.hypot(t.x - p.x, t.y - p.y);
+      if (d <= step) {
+        mx = t.x - p.x;
+        my = t.y - p.y;
+        state.path.shift();
+      } else {
+        mx = ((t.x - p.x) / d) * step;
+        my = ((t.y - p.y) / d) * step;
+      }
+    }
+    const nx = Math.max(36, Math.min(1244, p.x + mx));
+    const ny = Math.max(210, Math.min(682, p.y + my));
+    if (canStand(nx, p.y)) p.x = nx;
+    if (canStand(p.x, ny)) p.y = ny;
+
+    // NPC-ების სპაუნი და სიგანეზე მოძრაობა
+    state.spawnTimer -= dt;
+    if (state.spawnTimer <= 0 && state.npcs.length < Math.min(10, 2 + state.level)) {
+      spawnNpc();
+      state.spawnTimer = Math.max(1.3, 4.3 - state.level * 0.35);
+    }
+
+    for (const npc of state.npcs) {
+      npc.x += npc.dir * npc.speed * dt;
+      if (npc.x < npc.zone.x + 20) { npc.x = npc.zone.x + 20; npc.dir = 1; }
+      if (npc.x > npc.zone.x + npc.zone.w - 20) { npc.x = npc.zone.x + npc.zone.w - 20; npc.dir = -1; }
+
+      const dist = Math.hypot(state.player.x - npc.x, state.player.y - npc.y);
+      if (dist < state.player.r + npc.r + 6 && !npc.checked) {
+        openBadgeFor(npc);
+        break;
+      }
+    }
+
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // გზა
+    ctx.fillStyle = "#242830";
+    ctx.fillRect(ROAD.x, ROAD.y, ROAD.w, ROAD.h);
+    ctx.strokeStyle = "#f1c40f";
+    ctx.setLineDash([28, 22]);
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(0, 88);
+    ctx.lineTo(1280, 88);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // ავტობუსები
+    for (const bus of state.buses) {
+      ctx.fillStyle = bus.color;
+      ctx.fillRect(bus.x, bus.y, bus.w, bus.h);
+      ctx.strokeStyle = "#111";
+      ctx.lineWidth = 3;
+      ctx.strokeRect(bus.x, bus.y, bus.w, bus.h);
+      ctx.fillStyle = "#aee6ff";
+      ctx.fillRect(bus.x + 14, bus.y + 8, bus.w - 28, 18);
+    }
+
+    // 2 შავკონტურიანი ზონა
+    for (const z of ZONES) {
+      ctx.fillStyle = "#3a404a";
+      ctx.fillRect(z.x, z.y, z.w, z.h);
+      ctx.strokeStyle = "#0d0f12";
+      ctx.lineWidth = 5;
+      ctx.strokeRect(z.x, z.y, z.w, z.h);
+    }
+
+    // წითელი შენობა
+    ctx.fillStyle = "rgba(185, 36, 36, 0.16)";
+    ctx.fillRect(BUILDING.x, BUILDING.y, BUILDING.w, BUILDING.h);
+    ctx.strokeStyle = "#e53935";
+    ctx.lineWidth = 6;
+    ctx.strokeRect(BUILDING.x, BUILDING.y, BUILDING.w, BUILDING.h);
+
+    // კარები 202, 203, 204
+    for (const d of DOORS) {
+      ctx.fillStyle = "#ffeb3b";
+      ctx.fillRect(d.x, d.y, d.w, d.h);
+      ctx.fillStyle = "#fff";
+      ctx.font = "bold 18px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(d.id, d.x + d.w / 2, d.y + 42);
+    }
+
+    // NPC-ები
+    for (const npc of state.npcs) {
+      ctx.fillStyle = "rgba(0,0,0,0.35)";
+      ctx.beginPath();
+      ctx.ellipse(npc.x, npc.y + 15, 14, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#b0bec5";
+      ctx.beginPath();
+      ctx.arc(npc.x, npc.y, npc.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#111";
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+    }
+
+    // მთავარი გმირი
+    const p = state.player;
+    ctx.fillStyle = "#ff5252";
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#fff";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+  }
+
+  let last = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    update(dt);
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  startBtn.addEventListener("click", () => {
+    startOverlay.style.display = "none";
+    gameOverOverlay.style.display = "none";
+    resetGame();
+  });
+
+  restartBtn.addEventListener("click", () => {
+    gameOverOverlay.style.display = "none";
+    resetGame();
+  });
+
+  cardModal.addEventListener("click", closeBadge);
+
+  canvas.addEventListener("pointerdown", (e) => {
+    if (!state.running || state.pausedByCard || state.gameOver) return;
+    const rect = canvas.getBoundingClientRect();
+    const tx = ((e.clientX - rect.left) / rect.width) * canvas.width;
+    const ty = ((e.clientY - rect.top) / rect.height) * canvas.height;
+    state.path = makePath(
+      Math.max(36, Math.min(1244, tx)),
+      Math.max(210, Math.min(682, ty))
+    );
+  });
+
+  window.addEventListener("keydown", (e) => {
+    state.keys[e.code] = true;
+    if (state.pausedByCard && (e.code === "Space" || e.code === "Enter" || e.code === "Escape")) {
+      e.preventDefault();
+      closeBadge();
+    }
+  });
+  window.addEventListener("keyup", (e) => {
+    state.keys[e.code] = false;
+  });
+
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
